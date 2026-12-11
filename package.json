@@ -1,0 +1,16 @@
+{
+  "name": "saucedemo-playwright-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@playwright/cli": "^0.1.19",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.2",
+    "dotenv": "^17.4.2",
+    "typescript": "^7.0.2"
+  }
+}

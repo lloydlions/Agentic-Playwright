@@ -1,0 +1,112 @@
+---
+description: Conductor sequence, approval history, user gate, and retry ledger.
+alwaysApply: true
+---
+
+# Pipeline
+
+The conductor is the only agent that chooses the next agent. Subagents do not call each other.
+
+## Commands
+
+| Command | Scope |
+| --- | --- |
+| `/test-pipeline` | Conductor from test plan through heal. Resume the task folder. Stop at the user gate. |
+| `/testplanner` | Planner only. |
+| `/plan-reviewer` | Test-plan review only. |
+| `/generator` | Implement an approved automation plan only. |
+| `/test-review` | code-reviewer, then design-reviewer. |
+| `/heal` | Healer only. Do not run Playwright. |
+
+An individual command does not start the next stage. `/automate` and `/code-review` are existing Cursor commands. Do not use them for this pipeline.
+
+## Task folder
+
+Create `implementation/<task>/` once. Resume it when it already exists.
+
+```text
+implementation/<task>/
+  test-plan.md
+  automation-plan.md
+  run.md
+```
+
+`<task>` is kebab-case. All three files share this frontmatter shape:
+
+```yaml
+---
+feature: <task>
+artifact: test-plan
+status: draft
+---
+```
+
+`artifact` is `test-plan`, `automation-plan`, or `run`.
+
+## Sequence
+
+1. planner writes `test-plan.md`.
+2. plan-reviewer reviews it.
+   - Quality gap: planner revises.
+   - Plan is complete and the gate is blocked: stop for the user.
+3. User reviews open questions and non-automatable cases. Planner applies that reply. plan-reviewer reviews again.
+4. implementation-planner writes `automation-plan.md` only after the test plan status is `approved` and the gate is clear.
+5. implementation-reviewer reviews it.
+   - Build gap: implementation-planner.
+   - Test-scope gap: planner. The test plan must be approved again.
+6. generator implements the approved automation plan.
+7. code-reviewer checks the diff against the plan, bugs, and existing specs.
+8. design-reviewer checks project design rules.
+9. runner executes the spec.
+10. On failure, healer patches. runner executes again.
+
+A review loop stops at 3 `changes-requested` rounds for the same artifact. The next round stops for a human. This cap is separate from the retry ledger.
+
+## User gate
+
+Block implementation-planner when `test-plan.md` has any open question, or any case with `Automatable: no` and disposition `pending`.
+
+Status for that stop is `needs-user-review`. Append history. Tell the user the question ids and case ids. Wait.
+
+Do not invent a `user-cleared` row. Append `user-cleared` only after the user replies in chat, and only together with the plan edits that reply requires.
+
+`approved` is valid only when the gate is clear and plan-reviewer has accepted the latest text.
+
+## Approval history
+
+Append one row. Do not edit older rows.
+
+```markdown
+## Approval history
+
+| Timestamp (UTC) | Agent | Verdict | Note |
+| --- | --- | --- | --- |
+| 2026-12-11T12:09:00Z | planner | draft | Initial test plan |
+```
+
+Verdicts: `draft`, `revised`, `changes-requested`, `needs-user-review`, `user-cleared`, `approved`, `passed`, `failed`, `blocked`.
+
+`Note` is one sentence.
+
+## Retry ledger
+
+The runner appends rows in `run.md`. The healer does not change `Attempt` or `Max`.
+
+```markdown
+## Retry ledger
+
+| Problem | Signature | Attempt | Max | Result | Related to |
+| --- | --- | --- | --- | --- | --- |
+| P1 | login.spec.ts\|TimeoutError\|LoginPage.ts:24 | 1 | 3 | failed | - |
+```
+
+Signature is `spec|error name|file:line`.
+
+- Same signature: same problem. Increment attempt.
+- Same page-object method and same error name after the fix: same problem.
+- Different spec, or different error name on a different step: new problem. Start at attempt 1 of 3.
+- Attempt 3 failed: healer stops. Status `blocked`.
+
+## Who writes code
+
+The generator and the healer are the only agents that edit TypeScript. Reviewers write in the task markdown only. They do not add code comments.

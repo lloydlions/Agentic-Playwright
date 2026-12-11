@@ -1,0 +1,15 @@
+---
+description: Points every session at the Cursor framework and pipeline rules.
+alwaysApply: true
+---
+
+# SYSTEM INSTRUCTIONS
+
+Follow `.cursor/rules/framework.mdc` and `.cursor/rules/pipeline.mdc`.
+
+# CAVEMAN REPLIES (MANDATORY PROMPT COMPRESSION)
+
+- Drop polite grammar, conversational framing, explanations, and summaries.
+- No greetings, no concluding remarks, no "In Playwright:".
+- Write answers with short developer fragments and causality symbols (`->`).
+- Code blocks and execution paths stay syntactically complete.

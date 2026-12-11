@@ -1,0 +1,91 @@
+---
+description: Playwright framework contract, task documents, and the user gate before automation.
+alwaysApply: true
+---
+
+# Framework
+
+Cursor-only Playwright TypeScript rules. Follow this file and `.cursor/rules/pipeline.mdc`.
+
+## Assumptions
+
+Do not guess a selector, an expected result, a credential, a test datum, or a clarification answer. If that fact is not in the repo, the approved plan, or the user reply, add an open clarification and stop.
+
+## Where files go
+
+- Page objects: `src/pages/`.
+- Specs: `test/`.
+- Test data files: `testdata/` at the repo root, outside `src/`. **CSV only** — no `.ts`, `.json`, or other code in `testdata/`. Do not hardcode datasets in specs or page objects.
+- CSV utilities and dataset resolvers: `src/utils/` — `csvReader.ts` (`testDataPath`, `readCsvRecords`, `readCsvRecord`, `readCsvSingleton`) plus typed helpers (e.g. `loginSeeds.ts`). Fixtures import resolvers from `src/utils/`, not from `testdata/`.
+- Fixtures: `src/fixtures/baseTest.ts`.
+- Auth setup: `src/auth/[role].auth.ts`. Storage state: `.auth/[role].json`.
+- Task documents: `implementation/<task>/` only. `<task>` is kebab-case.
+  - `test-plan.md`
+  - `automation-plan.md`
+  - `run.md`
+
+Do not put task documents in the repo root, `plans/`, or `runs/`.
+
+## Page objects and fixtures
+
+Use the Page Object Model. A `test()` block must not contain a raw selector.
+
+Do not construct a page object with `new` inside a spec. Extend `test` in `src/fixtures/baseTest.ts` and inject page objects once per test.
+
+Reuse an existing page object method before adding a locator.
+
+## Auth and video
+
+Do not log in through the UI inside a functional spec. Load `.auth/<role>.json` through the Playwright project.
+
+When a flow changes the session, the automation plan must say when to call `page.context().storageState({ path: '.auth/<role>.json' })`.
+
+Functional projects set `video: 'on'`. Setup projects may set `video: 'off'`. Use the Playwright `page` and `context` fixtures. Do not call `browser.newContext()` or `context.newPage()` for a test flow.
+
+## Test plan gate
+
+`test-plan.md` lists every clarification and every case.
+
+- A clarification question always blocks automation. Status is `open` or `answered`.
+- Each case sets `Automatable: yes` or `Automatable: no`, plus a reason when no.
+- Disposition is `pending`, `included`, or `excluded-by-user`.
+
+Set status to `needs-user-review` when any question is `open` or any case is `Automatable: no` and still `pending`.
+
+Do not write `automation-plan.md` in that state. Do not write or edit TypeScript for that task. Do not answer an open question yourself. Stop and ask the user to review the test plan.
+
+The user clears the gate in chat. Then update the test plan from that reply:
+
+- Record the answer and set the question to `answered`.
+- Exclude a case only when the user says to exclude it. Set disposition `excluded-by-user`.
+- A case stays in the automation scope only when it is `Automatable: yes` and `included`.
+
+Automation starts only when status is `approved`, every question is `answered` or the clarifications table is empty, and every remaining case is automatable. Excluded cases stay in the test plan and stay out of the automation plan.
+
+## Automation plan
+
+Write `automation-plan.md` only from an approved test plan. Include only included automatable cases. Map selectors, page actions, assertions, the `testdata/` file, affected specs, and storage-state updates.
+
+## Coding
+
+Read the approved automation plan first. Implement one section at a time. Mark each section `Completed`, `On Hold`, `Blocked`, or `Skipped`. Do not leave placeholder code.
+
+## Runs and retries
+
+Run one spec path with `--retries=0`:
+
+```bash
+npx playwright test <spec-path> --retries=0
+```
+
+Never run `npx playwright test` with no path.
+
+The retry ledger in `implementation/<task>/run.md` allows 3 attempts per problem. The same signature, or the same page-object method and the same error name after a fix, keeps the count. A different spec, or a different error name on a different step, starts a new problem at attempt 1. After attempt 3 on the same problem, stop and report the failing line, the error, and the live DOM snippet.
+
+## Live page inspection
+
+- `npx playwright-cli open [url]`
+- `npx playwright-cli snapshot`
+- `npx playwright-cli click <ref>`
+- `npx playwright-cli type <ref> "[text]"`
+- `npx playwright-cli run-code "[script]"`

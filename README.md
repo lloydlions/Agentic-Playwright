@@ -2,6 +2,9 @@
 
 Playwright TypeScript automation for [Sauce Demo](https://www.saucedemo.com/), plus a **Cursor agent pipeline** that plans, implements, reviews, runs, and heals tests without guessing requirements.
 
+## Note to Readers: 
+_This is an AI-assisted development where I designed how the framework will looks like, how the agent will work and how will the agentic test-automation process flow will be._
+
 ## Stack
 
 - [@playwright/test](https://playwright.dev/) with Page Object Model
